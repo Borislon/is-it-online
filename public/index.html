@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Is It Online?</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            margin: 30px;
+        }
+
+        .main {
+            max-width: 700px;
+            margin: auto;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        h1 { text-align: center; }
+
+        input {
+            width: 65%;
+            padding: 10px;
+        }
+
+        button {
+            padding: 10px;
+            cursor: pointer;
+        }
+
+        .target {
+            border-top: 1px solid #ddd;
+            padding: 15px 0;
+        }
+
+        .online { color: green; font-weight: bold; }
+        .offline { color: red; font-weight: bold; }
+        .error { color: red; }
+
+        .history {
+            display: flex;
+            gap: 3px;
+            margin: 10px 0;
+        }
+
+        .part {
+            height: 18px;
+            flex: 1;
+            background: #ccc;
+        }
+
+        .part.online { background: green; }
+        .part.offline { background: red; }
+    </style>
+</head>
+<body>
+    <div class="main">
+        <h1>Is It Online?</h1>
+
+        <form id="form">
+            <input id="host" placeholder="IP адрес или домейн" required>
+            <button type="submit">Добави</button>
+        </form>
+
+        <p id="error" class="error"></p>
+        <h2>Адреси</h2>
+        <div id="targets">Няма добавени адреси.</div>
+    </div>
+
+    <script>
+        const form = document.getElementById("form");
+        const hostInput = document.getElementById("host");
+        const targetsDiv = document.getElementById("targets");
+        const errorDiv = document.getElementById("error");
+
+        function loadTargets() {
+            fetch("/targets")
+                .then(function (response) { return response.json(); })
+                .then(function (targets) { showTargets(targets); });
+        }
+
+        function showTargets(targets) {
+            targetsDiv.innerHTML = "";
+
+            if (targets.length === 0) {
+                targetsDiv.textContent = "Няма добавени адреси.";
+                return;
+            }
+
+            targets.forEach(function (target) {
+                const div = document.createElement("div");
+                div.className = "target";
+
+                const name = document.createElement("h3");
+                name.textContent = target.host;
+
+                const status = document.createElement("p");
+                status.textContent = target.online === true
+                    ? "ONLINE"
+                    : target.online === false ? "НЯМА ОТГОВОР" : "Изчакване...";
+                status.className = target.online === true
+                    ? "online"
+                    : target.online === false ? "offline" : "";
+
+                const percent = document.createElement("p");
+                percent.textContent = "Наличност за 24 часа: " + target.percent + "%";
+
+                const latency = document.createElement("p");
+                latency.textContent = "Latency: " +
+                    (target.time === null ? "-" : target.time + " ms");
+
+                const history = document.createElement("div");
+                history.className = "history";
+
+                target.history.forEach(function (check) {
+                    const part = document.createElement("div");
+                    part.className = check.online ? "part online" : "part offline";
+                    history.appendChild(part);
+                });
+
+                const remove = document.createElement("button");
+                remove.textContent = "Премахни";
+                remove.onclick = function () {
+                    fetch("/targets/" + target.id, { method: "DELETE" })
+                        .then(loadTargets);
+                };
+
+                div.appendChild(name);
+                div.appendChild(status);
+                div.appendChild(percent);
+                div.appendChild(latency);
+                div.appendChild(history);
+                div.appendChild(remove);
+                targetsDiv.appendChild(div);
+            });
+        }
+
+        form.onsubmit = function (event) {
+            event.preventDefault();
+
+            fetch("/targets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ host: hostInput.value })
+            })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) throw new Error(data.error);
+                    return data;
+                });
+            })
+            .then(function () {
+                hostInput.value = "";
+                errorDiv.textContent = "";
+                loadTargets();
+            })
+            .catch(function (error) {
+                errorDiv.textContent = error.message;
+            });
+        };
+
+        loadTargets();
+        setInterval(loadTargets, 5000);
+    </script>
+</body>
+</html>
