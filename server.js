@@ -66,13 +66,20 @@ function getTargets() {
             return item.online;
         }).length;
 
-        return {
-            ...target,
-            history: history,
-            percent: history.length
-                ? Math.round(onlineCount / history.length * 100)
-                : 0
-        };
+        let percent = 0;
+
+if (history.length > 0) {
+    percent = Math.round(onlineCount / history.length * 100);
+}
+
+return {
+    id: target.id,
+    host: target.host,
+    online: target.online,
+    time: target.time,
+    history: history,
+    percent: percent
+};
     });
 }
 
